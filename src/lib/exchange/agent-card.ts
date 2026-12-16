@@ -1,6 +1,7 @@
 import "server-only";
 import { canonicalize } from "./canonical";
 import { exchangeKeys, signString } from "./crypto";
+import { exchangeCosigner, pinOf, pinText } from "./agility";
 import { RESOURCE_DIMENSIONS, RESOURCE_UNITS } from "./types";
 
 /**
@@ -10,6 +11,9 @@ import { RESOURCE_DIMENSIONS, RESOURCE_UNITS } from "./types";
  */
 export function agentCard(origin: string) {
   const keys = exchangeKeys();
+  // The node's post-quantum pin rides inside the signed card, next to the Ed25519 key it is tied to, so a verifier
+  // that trusts this card refuses any certificate from this node that drops the second signature.
+  const cosigner = exchangeCosigner();
   const endpoint = `${origin}/api/exchange/a2a`;
   const card = {
     name: "Bloom Exchange",
@@ -32,7 +36,7 @@ export function agentCard(origin: string) {
           uri: "https://bloom.ai/a2a/ext/settlement/v1",
           description: "BLOOM-XCH settlement certificates: Ed25519-signed, round hash-chained, with salted mandate commitments.",
           required: false,
-          params: { jwks: { keys: [keys.jwk] }, keyOrigin: keys.origin, certificateVersion: "bloom-xch/1.0", rails: ["stripe", "x402"], resourceDimensions: RESOURCE_DIMENSIONS.map((d) => ({ id: d, unit: RESOURCE_UNITS[d] })) },
+          params: { jwks: { keys: [keys.jwk] }, ...(cosigner && { cosignerPin: pinText(pinOf(cosigner)) }), keyOrigin: keys.origin, certificateVersion: "bloom-xch/1.0", rails: ["stripe", "x402"], resourceDimensions: RESOURCE_DIMENSIONS.map((d) => ({ id: d, unit: RESOURCE_UNITS[d] })) },
         },
         { uri: "https://github.com/google-agentic-commerce/AP2/tree/v0.1", description: "AP2 checkout and payment mandates issued as verifiable credentials on settlement.", required: false, params: { roles: ["merchant"] } },
       ],
